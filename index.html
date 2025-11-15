@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Number Puzzle (2048)</title>
+
+  <!-- FONT -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+
+  <!-- MAIN STYLES -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-start">
+
+  <!--
+    NOTE:
+    - body.className will be used to switch themes:
+      e.g. document.body.className = 'theme-game-neon'
+    - Start screen uses theme-start while visible
+    - Milestone popup temporarily switches to theme-milestone
+  -->
+
+  <!-- Background canvases (particles + confetti) -->
+  <canvas id="bgParticles" class="bgParticles" aria-hidden="true"></canvas>
+  <canvas id="confetti" class="confetti" aria-hidden="true"></canvas>
+
+  <!-- Toast container -->
+  <div id="toastWrap" class="toastWrap" aria-live="polite"></div>
+
+  <!-- START SCREEN (fullscreen) -->
+  <div id="startScreen" class="startScreen" role="dialog" aria-modal="true">
+    <div class="startBackdrop" aria-hidden="true"></div>
+    <div class="startCard card glass-card">
+      <div class="startHeader">
+        <h1>Number Puzzle (2048)</h1>
+        <p class="muted">Glassy flashcards • Live themes • Multi-sound packs • XP & Levels</p>
+      </div>
+
+      <div class="startControls">
+        <input id="playerName" class="input" type="text" placeholder="Your name (optional)">
+        <div class="startBtns">
+          <button id="openLevelFromStart" class="btn big btn-blue">Pick Level & Start</button>
+          <button id="startBtn" class="btn big btn-accent">Quick Start</button>
+          <button id="openSettingsStart" class="btn big btn-outline">Settings</button>
+        </div>
+      </div>
+
+      <div class="instructionsBlock">
+        <h3>How to play</h3>
+        <ol>
+          <li>Use only Arrow keys to move tiles.</li>
+          <li>Slide and merge numbered tiles to reach a target number</li>
+          <li>Merge identical tiles to double value and earn XP.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEVEL SELECT MODAL -->
+  <div id="levelModal" class="levelModal" aria-hidden="true">
+    <div class="levelCard card glass-card">
+      <h3>Select Target</h3>
+
+      <div class="levelGrid">
+        <button class="levelBtn btn big" data-target="512">512</button>
+        <button class="levelBtn btn big" data-target="1024">1024</button>
+        <button class="levelBtn btn big" data-target="2048">2048</button>
+        <button class="levelBtn btn big" data-target="4096">4096</button>
+      </div>
+
+      <div class="customRow">
+        <input id="customTarget" class="input" type="number" placeholder="Custom target (e.g. 8192)">
+        <input id="customBoard" class="input" type="number" placeholder="Board size (3-6)">
+      </div>
+
+      <div class="levelActions">
+        <button id="customApply" class="btn big btn-blue">Apply & Start</button>
+        <button id="closeLevel" class="btn big btn-outline">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN LAYOUT (hidden until game start) -->
+  <main id="mainContainer" class="container" aria-label="2048 Game" style="display:none">
+    <section class="leftColumn">
+      <!-- GAME CARD -->
+      <section class="card gameCard glass-card">
+        <header class="gameHeader">
+          <div class="leftPills">
+            <div class="pill"><div class="small muted">SCORE</div><div id="score" class="big">0</div></div>
+            <div class="pill"><div class="small muted">BEST</div><div id="best" class="big">0</div></div>
+            <div class="xpPill"><div class="small muted">LEVEL</div><div id="xpInfo" class="big">Lv 0 • 0 XP</div>
+              <div class="xpBarWrap"><div id="xpBar" class="xpBar"></div></div>
+            </div>
+          </div>
+
+          <div class="controlsRight">
+            <div id="timerPill" class="timerPill muted">⏱ 00:00:00</div>
+            <button id="settingsBtn" class="btn big btn-outline">Settings</button>
+            <button id="newBtn" class="btn big btn-blue">New</button>
+            <button id="undoBtn" class="btn big btn-green">Undo</button>
+            <button id="restartBtn" class="btn big btn-pink">Restart</button>
+            <button id="muteBtn" class="btn big btn-outline">🔊</button>
+          </div>
+        </header>
+
+        <div class="metaRow">
+          <div>Target: <strong id="targetLabel">2048</strong></div>
+          <div>Current Max: <strong id="currentMax">2</strong></div>
+        </div>
+
+        <div id="boardWrap" class="boardWrap">
+          <div id="board" class="board" aria-hidden="false"></div>
+          <div id="tileLayer" class="tileLayer" aria-hidden="true"></div>
+        </div>
+
+        <footer class="gameFooter">
+          <div class="actionRow">
+            <button id="hintBtn" class="btn medium btn-outline">Hint</button>
+            <button id="demoBtn" class="btn medium btn-outline">Demo</button>
+            <button id="shareBtn" class="btn medium btn-outline">Share</button>
+            <button id="leaderBtn" class="btn medium btn-outline">Leaderboard</button>
+          </div>
+          <div class="muted small">Controls: Arrow keys only — U = Undo — R = Restart</div>
+        </footer>
+      </section>
+
+      <!-- LEADERBOARD (left column, below game) -->
+      <section class="card leaderboardCard glass-card">
+        <h4>Leaderboard</h4>
+        <div id="leaderboardList" class="leaderboard"></div>
+      </section>
+    </section>
+
+    <!-- RIGHT SIDEBAR: Progress Targets & Achievements -->
+    <aside class="card sidebar glass-card">
+      <h4>Progress Targets</h4>
+      <div id="targetStatus" class="targets"></div>
+
+      <h4>Achievements</h4>
+      <div id="achList" class="achList"></div>
+    </aside>
+  </main>
+
+  <!-- SETTINGS DRAWER (vertical categories) -->
+  <div id="settingsDrawer" class="settingsDrawer" aria-hidden="true">
+    <div class="settingsCard card glass-card">
+      <button id="settingsCloseTop" class="drawerCloseTop">✕</button>
+      <h3>Settings</h3>
+
+      <!-- Vertical category buttons -->
+      <div class="settingsCategories">
+        <button class="catBtn selected" data-cat="themes">Themes</button>
+        <button class="catBtn" data-cat="tiles">Tile Styles</button>
+        <button class="catBtn" data-cat="emoji">Emoji Packs</button>
+        <button class="catBtn" data-cat="sound">Sound Packs</button>
+      </div>
+
+      <!-- Panels -->
+      <div class="settingsPanel">
+        <div id="panel-themes" class="panel active">
+          <div id="themeRow" class="themeRow large"></div>
+        </div>
+
+        <div id="panel-tiles" class="panel" style="display:none">
+          <div id="tileRow" class="themeRow large"></div>
+        </div>
+
+        <div id="panel-emoji" class="panel" style="display:none">
+          <div id="emojiRow" class="themeRow large"></div>
+        </div>
+
+        <div id="panel-sound" class="panel" style="display:none">
+          <div id="soundRow" class="themeRow large"></div>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="settingsActions">
+        <!-- Hard reset (Option B: clears scores/progress but preserves themes/settings) -->
+        <button id="hardResetBtn" class="btn big btn-pink" style="width:100%;margin-bottom:10px;">
+          Reset All Progress
+        </button>
+
+        <button id="settingsClose" class="btn big btn-blue">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main script (deferred) -->
+  <script src="game.js" defer></script>
+</body>
+</html>
